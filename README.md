@@ -1,8 +1,8 @@
-# HWRS640 Assignment 4: MiniCAMELS Transformer
+# HWRS640 Assignment 4: MiniCAMELS LSTM
 
-This is a small Transformer project for one-day-ahead streamflow prediction with `minicamels`.
+This is a small LSTM project for one-day-ahead streamflow prediction with `minicamels`.
 
-The model uses daily meteorological forcings (`prcp`, `tmax`, `tmin`, `srad`, `vp`) plus static basin attributes. Static attributes are standardized and repeated across each timestep, then concatenated with the dynamic inputs. A compact Transformer encoder reads the sequence and predicts the next day's `qobs`.
+The model uses daily meteorological forcings (`prcp`, `tmax`, `tmin`, `srad`, `vp`) plus static basin attributes. Static attributes are standardized and repeated across each timestep, then concatenated with the dynamic inputs. A simple LSTM reads the sequence and predicts the next day's `qobs`.
 
 ## Setup
 
@@ -24,7 +24,7 @@ Summarize the dataset and make three exploratory plots:
 uv run python main.py summarize-data --output-dir outputs
 ```
 
-Train a simple Transformer:
+Train a simple LSTM:
 
 ```bash
 uv run python main.py train --seq-len 30 --epochs 20 --batch-size 128 --max-basins 10
@@ -58,8 +58,7 @@ This avoids leakage because the model is validated and tested on future time per
 
 - `main.py`: CLI entry point
 - `data.py`: MiniCAMELS loading, preprocessing, windows, dataloaders
-- `model.py`: Transformer regression model
+- `model.py`: LSTM regression model
 - `train.py`: training, checkpointing, evaluation
 - `utils.py`: reproducibility, metrics, JSON helpers
 - `visualization.py`: exploratory and model result plots
-

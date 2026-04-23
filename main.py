@@ -13,14 +13,14 @@ from visualization import plot_exploratory, plot_predictions
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="HWRS640 MiniCAMELS Transformer CLI")
+    parser = argparse.ArgumentParser(description="HWRS640 MiniCAMELS LSTM CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
     s = sub.add_parser("summarize-data", help="Print dataset structure and save exploratory plots.")
     s.add_argument("--output-dir", default="outputs")
     s.add_argument("--max-basins", type=int, default=5)
 
-    t = sub.add_parser("train", help="Train the Transformer model.")
+    t = sub.add_parser("train", help="Train the LSTM model.")
     t.add_argument("--seq-len", type=int, default=30)
     t.add_argument("--epochs", type=int, default=20)
     t.add_argument("--batch-size", type=int, default=128)
@@ -29,11 +29,9 @@ def parse_args() -> argparse.Namespace:
     t.add_argument("--max-basins", type=int, default=10)
     t.add_argument("--n-static", type=int, default=8)
     t.add_argument("--stride", type=int, default=1)
-    t.add_argument("--d-model", type=int, default=64)
-    t.add_argument("--nhead", type=int, default=4)
-    t.add_argument("--layers", type=int, default=2)
+    t.add_argument("--hidden-size", type=int, default=64)
+    t.add_argument("--layers", type=int, default=1)
     t.add_argument("--dropout", type=float, default=0.1)
-    t.add_argument("--dim-feedforward", type=int, default=128)
     t.add_argument("--output-dir", default="outputs")
     t.add_argument("--seed", type=int, default=42)
 
@@ -132,4 +130,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

@@ -1,7 +1,7 @@
 [project]
-name = "assignment-04-transformer-flanigan"
+name = "assignment-04-lstm-flanigan"
 version = "0.1.0"
-description = "HWRS640 Assignment 4 streamflow prediction with a small Transformer."
+description = "HWRS640 Assignment 4 streamflow prediction with a simple LSTM."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

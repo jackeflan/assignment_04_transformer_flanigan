@@ -1,11 +1,10 @@
 import torch
 
-from model import StreamflowTransformer
+from model import StreamflowLSTM
 
 
-def test_transformer_forward_shape():
-    model = StreamflowTransformer(num_features=13, d_model=32, nhead=4, num_layers=1)
+def test_lstm_forward_shape():
+    model = StreamflowLSTM(num_features=13, hidden_size=32, num_layers=1)
     x = torch.randn(5, 30, 13)
     y = model(x)
     assert y.shape == (5,)
-

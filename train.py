@@ -8,7 +8,7 @@ import torch
 from torch import nn
 
 from data import Standardizer
-from model import StreamflowTransformer
+from model import StreamflowLSTM
 from utils import choose_device, ensure_dir, regression_metrics, save_json
 from visualization import plot_training_history
 
@@ -17,15 +17,12 @@ def _target_scaler_from_meta(meta: dict[str, object]) -> Standardizer:
     return Standardizer.from_dict(meta["target_scaler"])
 
 
-def make_model(meta: dict[str, object], args) -> StreamflowTransformer:
-    return StreamflowTransformer(
+def make_model(meta: dict[str, object], args) -> StreamflowLSTM:
+    return StreamflowLSTM(
         num_features=int(meta["num_features"]),
-        d_model=args.d_model,
-        nhead=args.nhead,
+        hidden_size=args.hidden_size,
         num_layers=args.layers,
         dropout=args.dropout,
-        dim_feedforward=args.dim_feedforward,
-        max_len=max(int(meta["seq_len"]) + 5, 64),
     )
 
 
@@ -93,11 +90,9 @@ def train_model(args, loaders: dict[str, object], meta: dict[str, object]) -> di
                     "model_state": model.state_dict(),
                     "meta": meta,
                     "model_args": {
-                        "d_model": args.d_model,
-                        "nhead": args.nhead,
+                        "hidden_size": args.hidden_size,
                         "layers": args.layers,
                         "dropout": args.dropout,
-                        "dim_feedforward": args.dim_feedforward,
                     },
                 },
                 checkpoint_path,
@@ -111,7 +106,7 @@ def train_model(args, loaders: dict[str, object], meta: dict[str, object]) -> di
     return {"checkpoint": checkpoint_path, "history": history_path, "best_val_nse": best_nse}
 
 
-def load_checkpoint(path: str | Path, device: torch.device | None = None) -> tuple[StreamflowTransformer, dict[str, object]]:
+def load_checkpoint(path: str | Path, device: torch.device | None = None) -> tuple[StreamflowLSTM, dict[str, object]]:
     device = device or choose_device()
     checkpoint = torch.load(path, map_location=device, weights_only=False)
     meta = checkpoint["meta"]
@@ -139,4 +134,3 @@ def evaluate_model(checkpoint_path: str | Path, loader, output_dir: str | Path, 
     by_basin_df.to_csv(out_dir / f"{split}_metrics_by_basin.csv", index=False)
     save_json(metrics, out_dir / f"{split}_metrics.json")
     return {"metrics": metrics, "predictions": preds, "by_basin": by_basin_df}
-
