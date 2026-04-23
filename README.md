@@ -27,22 +27,22 @@ uv run python main.py summarize-data --output-dir outputs
 Train a simple LSTM:
 
 ```bash
-uv run python main.py train --seq-len 30 --epochs 20 --batch-size 128 --max-basins 10
+uv run python main.py train --seq-len 30 --epochs 30 --batch-size 256 --max-basins 50 --stride 7 --hidden-size 64 --layers 1 --output-dir checkpoints
 ```
 
 Evaluate the saved model:
 
 ```bash
-uv run python main.py evaluate --checkpoint outputs/best_model.pt
+uv run python main.py evaluate --checkpoint checkpoints/best_model.pt --output-dir checkpoints
 ```
 
 Generate prediction plots from the saved model:
 
 ```bash
-uv run python main.py plot --checkpoint outputs/best_model.pt
+uv run python main.py plot --checkpoint checkpoints/best_model.pt --output-dir checkpoints
 ```
 
-Use `--max-basins 50` if you want the full dataset. I left the default smaller so experiments finish while you still have a life.
+The committed checkpoint in `checkpoints/best_model.pt` was trained with all 50 basins for 30 epochs.
 
 ## Split Strategy
 
