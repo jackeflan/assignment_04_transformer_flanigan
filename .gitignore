@@ -7,3 +7,8 @@ outputs/
 *.csv
 *.json
 
+!checkpoints/
+!checkpoints/best_model.pt
+!checkpoints/test_metrics.json
+!checkpoints/training_summary.json
+!checkpoints/README.md

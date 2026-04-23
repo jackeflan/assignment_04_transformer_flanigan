@@ -1,0 +1,4 @@
+{
+  "best_val_nse": 0.5007982711277705,
+  "checkpoint": "checkpoints\\best_model.pt"
+}
