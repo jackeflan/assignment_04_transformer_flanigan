@@ -1,0 +1,21 @@
+[project]
+name = "assignment-04-transformer-flanigan"
+version = "0.1.0"
+description = "HWRS640 Assignment 4 streamflow prediction with a small Transformer."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "aiohttp>=3.9",
+    "fsspec>=2024.1",
+    "matplotlib>=3.8",
+    "minicamels",
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "requests>=2.31",
+    "scikit-learn>=1.4",
+    "torch>=2.2",
+    "xarray>=2024.1",
+]
+
+[tool.uv.sources]
+minicamels = { git = "https://github.com/BennettHydroLab/minicamels.git" }
