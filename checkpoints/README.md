@@ -5,7 +5,7 @@ This folder contains the saved LSTM model for Assignment 4.
 Training command:
 
 ```bash
-uv run python main.py train --seq-len 30 --epochs 30 --batch-size 256 --max-basins 50 --stride 7 --hidden-size 64 --layers 1 --output-dir checkpoints
+uv run python main.py train
 ```
 
 Evaluation command:

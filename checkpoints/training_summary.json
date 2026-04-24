@@ -1,4 +1,4 @@
 {
-  "best_val_nse": 0.6720775488061934,
+  "best_val_nse": 0.6787759397212856,
   "checkpoint": "checkpoints\\best_model.pt"
 }

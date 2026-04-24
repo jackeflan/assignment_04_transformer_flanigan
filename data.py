@@ -12,6 +12,20 @@ from torch.utils.data import DataLoader, Dataset
 
 FORCING_VARS = ["prcp", "tmax", "tmin", "srad", "vp"]
 TARGET_VAR = "qobs"
+DEFAULT_STATIC_COLS = [
+    "area_km2",
+    "mean_prcp",
+    "mean_pet",
+    "aridity",
+    "elev_mean",
+    "slope_mean",
+    "frac_forest",
+    "soil_depth_statsgo",
+    "soil_porosity",
+    "baseflow_index",
+    "runoff_ratio",
+    "stream_elas",
+]
 
 SPLITS = {
     "train": ("1980-10-01", "2000-09-30"),
@@ -84,8 +98,20 @@ def load_metadata(max_basins: int | None = None) -> tuple[MiniCamels, list[str],
 
 def choose_static_columns(attrs: pd.DataFrame, n_static: int) -> list[str]:
     numeric = attrs.select_dtypes(include=[np.number])
-    good = numeric.columns[numeric.notna().mean() > 0.95].tolist()
-    return good[:n_static]
+    candidates = [
+        col
+        for col in DEFAULT_STATIC_COLS
+        if col in numeric.columns and numeric[col].notna().mean() > 0.95
+    ]
+    fallback = [col for col in numeric.columns if numeric[col].notna().mean() > 0.95 and col not in candidates]
+    return (candidates + fallback)[:n_static]
+
+
+def fill_static_attrs(attrs: pd.DataFrame, static_cols: list[str]) -> pd.DataFrame:
+    attrs = attrs.copy()
+    medians = attrs[static_cols].median(numeric_only=True)
+    attrs[static_cols] = attrs[static_cols].fillna(medians)
+    return attrs
 
 
 def _basin_frame(ds: MiniCamels, basin_id: str) -> pd.DataFrame:
@@ -107,6 +133,7 @@ def fit_scalers(
     frames: dict[str, pd.DataFrame],
     attrs: pd.DataFrame,
     static_cols: list[str],
+    target_transform: str = "log1p",
 ) -> tuple[Standardizer, Standardizer, Standardizer]:
     dyn_train = []
     y_train = []
@@ -114,7 +141,8 @@ def fit_scalers(
         start, end = SPLITS["train"]
         part = frame[(frame["time"] >= start) & (frame["time"] <= end)]
         dyn_train.append(part[FORCING_VARS].to_numpy(dtype=np.float32))
-        y_train.append(part[[TARGET_VAR]].to_numpy(dtype=np.float32))
+        y = part[[TARGET_VAR]].to_numpy(dtype=np.float32)
+        y_train.append(transform_target(y, target_transform))
 
     dynamic_scaler = Standardizer.fit(np.vstack(dyn_train))
     target_scaler = Standardizer.fit(np.vstack(y_train))
@@ -132,6 +160,7 @@ def make_samples(
     static_scaler: Standardizer,
     target_scaler: Standardizer,
     stride: int = 1,
+    target_transform: str = "log1p",
 ) -> list[dict[str, object]]:
     start, end = SPLITS[split]
     samples: list[dict[str, object]] = []
@@ -143,7 +172,8 @@ def make_samples(
             continue
 
         dynamic = dynamic_scaler.transform(part[FORCING_VARS].to_numpy(dtype=np.float32))
-        target = target_scaler.transform(part[[TARGET_VAR]].to_numpy(dtype=np.float32)).reshape(-1)
+        target_raw = part[[TARGET_VAR]].to_numpy(dtype=np.float32)
+        target = target_scaler.transform(transform_target(target_raw, target_transform)).reshape(-1)
         static = attrs.loc[basin_id, static_cols].to_numpy(dtype=np.float32).reshape(1, -1)
         static = static_scaler.transform(static).reshape(-1)
         static_seq = np.repeat(static.reshape(1, -1), seq_len, axis=0)
@@ -166,17 +196,19 @@ def make_samples(
 
 
 def build_dataloaders(
-    seq_len: int = 30,
-    batch_size: int = 128,
-    max_basins: int | None = 10,
-    n_static: int = 8,
+    seq_len: int = 60,
+    batch_size: int = 256,
+    max_basins: int | None = 50,
+    n_static: int = 12,
     stride: int = 1,
     num_workers: int = 0,
+    target_transform: str = "log1p",
 ) -> tuple[dict[str, DataLoader], dict[str, object]]:
     ds, basin_ids, basins, attrs = load_metadata(max_basins=max_basins)
     static_cols = choose_static_columns(attrs, n_static)
+    attrs = fill_static_attrs(attrs, static_cols)
     frames = load_basin_frames(basin_ids, ds)
-    dynamic_scaler, static_scaler, target_scaler = fit_scalers(frames, attrs, static_cols)
+    dynamic_scaler, static_scaler, target_scaler = fit_scalers(frames, attrs, static_cols, target_transform)
 
     loaders = {}
     counts = {}
@@ -191,6 +223,7 @@ def build_dataloaders(
             static_scaler,
             target_scaler,
             stride=stride,
+            target_transform=target_transform,
         )
         counts[split] = len(samples)
         loaders[split] = DataLoader(
@@ -207,6 +240,7 @@ def build_dataloaders(
         "dynamic_cols": FORCING_VARS,
         "static_cols": static_cols,
         "target_col": TARGET_VAR,
+        "target_transform": target_transform,
         "seq_len": seq_len,
         "num_features": len(FORCING_VARS) + len(static_cols),
         "sample_counts": counts,
@@ -225,7 +259,7 @@ def summarize_dataset(max_basins: int | None = 5) -> dict[str, object]:
         time_values = pd.to_datetime(first["time"].values)
     finally:
         first.close()
-    static_cols = choose_static_columns(attrs, 8)
+    static_cols = choose_static_columns(attrs, 12)
     return {
         "total_basins": int(len(basins)),
         "basins_loaded_for_examples": basin_ids,
@@ -246,6 +280,22 @@ def checkpoint_scalers(meta: dict[str, object]) -> tuple[Standardizer, Standardi
     )
 
 
+def transform_target(y: np.ndarray, transform: str) -> np.ndarray:
+    if transform == "none":
+        return y.astype(np.float32)
+    if transform == "log1p":
+        return np.log1p(np.clip(y, a_min=0.0, a_max=None)).astype(np.float32)
+    raise ValueError(f"Unknown target transform: {transform}")
+
+
+def inverse_transform_target(y: np.ndarray, transform: str) -> np.ndarray:
+    if transform == "none":
+        return y.astype(np.float32)
+    if transform == "log1p":
+        return np.expm1(y).clip(min=0.0).astype(np.float32)
+    raise ValueError(f"Unknown target transform: {transform}")
+
+
 def rebuild_loader_from_checkpoint(
     checkpoint: dict[str, object],
     split: str,
@@ -255,7 +305,7 @@ def rebuild_loader_from_checkpoint(
     meta = checkpoint["meta"]
     ds = MiniCamels()
     frames = load_basin_frames(meta["basin_ids"], ds)
-    attrs = ds.attributes().loc[meta["basin_ids"]]
+    attrs = fill_static_attrs(ds.attributes().loc[meta["basin_ids"]], meta["static_cols"])
     dynamic_scaler, static_scaler, target_scaler = checkpoint_scalers(meta)
     samples = make_samples(
         frames,
@@ -267,5 +317,6 @@ def rebuild_loader_from_checkpoint(
         static_scaler,
         target_scaler,
         stride=stride,
+        target_transform=meta.get("target_transform", "none"),
     )
     return DataLoader(StreamflowWindowDataset(samples), batch_size=batch_size, shuffle=False, collate_fn=collate_batch)

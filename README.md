@@ -2,7 +2,7 @@
 
 This is a small LSTM project for one-day-ahead streamflow prediction with `minicamels`.
 
-The model uses daily meteorological forcings (`prcp`, `tmax`, `tmin`, `srad`, `vp`) plus static basin attributes. Static attributes are standardized and repeated across each timestep, then concatenated with the dynamic inputs. A simple LSTM reads the sequence and predicts the next day's `qobs`.
+The model uses daily meteorological forcings (`prcp`, `tmax`, `tmin`, `srad`, `vp`) plus static basin attributes. Static attributes are standardized and repeated across each timestep, then concatenated with the dynamic inputs. A simple LSTM reads the sequence and predicts the next day's `qobs`. Training uses `log1p(qobs)` internally, then converts predictions back to streamflow units for metrics and plots.
 
 ## Setup
 
@@ -27,7 +27,7 @@ uv run python main.py summarize-data --output-dir outputs
 Train a simple LSTM:
 
 ```bash
-uv run python main.py train --seq-len 30 --epochs 30 --batch-size 256 --max-basins 50 --stride 7 --hidden-size 64 --layers 1 --output-dir checkpoints
+uv run python main.py train
 ```
 
 Evaluate the saved model:
@@ -42,7 +42,7 @@ Generate prediction plots from the saved model:
 uv run python main.py plot --checkpoint checkpoints/best_model.pt --output-dir checkpoints
 ```
 
-The committed checkpoint in `checkpoints/best_model.pt` was trained with all 50 basins for 30 epochs.
+The default training command uses all 50 basins, 60-day input sequences, a 2-layer LSTM with 128 hidden units, `log1p(qobs)` targets, stride 3, and early stopping. It saves the checkpoint in `checkpoints/` and the training/validation curve figure in `outputs/`.
 
 ## Split Strategy
 

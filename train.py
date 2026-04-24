@@ -7,7 +7,7 @@ import pandas as pd
 import torch
 from torch import nn
 
-from data import Standardizer
+from data import Standardizer, inverse_transform_target
 from model import StreamflowLSTM
 from utils import choose_device, ensure_dir, regression_metrics, save_json
 from visualization import plot_training_history
@@ -51,8 +51,9 @@ def predict(model, loader, device: torch.device, target_scaler: Standardizer) ->
     for batch in loader:
         pred_scaled = model(batch["x"].to(device)).detach().cpu().numpy().reshape(-1, 1)
         y_scaled = batch["y"].detach().cpu().numpy().reshape(-1, 1)
-        pred = target_scaler.inverse(pred_scaled).reshape(-1)
-        obs = target_scaler.inverse(y_scaled).reshape(-1)
+        transform = model.meta.get("target_transform", "none")
+        pred = inverse_transform_target(target_scaler.inverse(pred_scaled), transform).reshape(-1)
+        obs = inverse_transform_target(target_scaler.inverse(y_scaled), transform).reshape(-1)
         for basin_id, date, yhat, y in zip(batch["basin_id"], batch["date"], pred, obs):
             rows.append({"basin_id": basin_id, "date": date, "observed": float(y), "predicted": float(yhat)})
     return pd.DataFrame(rows)
@@ -62,12 +63,14 @@ def train_model(args, loaders: dict[str, object], meta: dict[str, object]) -> di
     out_dir = ensure_dir(args.output_dir)
     device = choose_device()
     model = make_model(meta, args).to(device)
+    model.meta = meta
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     loss_fn = nn.MSELoss()
     target_scaler = _target_scaler_from_meta(meta)
 
     history = []
     best_nse = -np.inf
+    stale_epochs = 0
     checkpoint_path = out_dir / "best_model.pt"
 
     for epoch in range(1, args.epochs + 1):
@@ -85,6 +88,7 @@ def train_model(args, loaders: dict[str, object], meta: dict[str, object]) -> di
 
         if val_metrics["nse"] > best_nse:
             best_nse = val_metrics["nse"]
+            stale_epochs = 0
             torch.save(
                 {
                     "model_state": model.state_dict(),
@@ -97,11 +101,20 @@ def train_model(args, loaders: dict[str, object], meta: dict[str, object]) -> di
                 },
                 checkpoint_path,
             )
+        else:
+            stale_epochs += 1
+
+        if args.early_stopping and stale_epochs >= args.patience:
+            print(f"early stopping after {epoch} epochs; best validation NSE stayed at {best_nse:.3f}")
+            break
 
     history_df = pd.DataFrame(history)
     history_path = out_dir / "training_history.csv"
     history_df.to_csv(history_path, index=False)
     plot_training_history(history_df, out_dir / "training_history.png")
+    if getattr(args, "plots_dir", None):
+        plots_dir = ensure_dir(args.plots_dir)
+        plot_training_history(history_df, plots_dir / "training_history.png")
     save_json({"best_val_nse": float(best_nse), "checkpoint": str(checkpoint_path)}, out_dir / "training_summary.json")
     return {"checkpoint": checkpoint_path, "history": history_path, "best_val_nse": best_nse}
 
@@ -113,6 +126,7 @@ def load_checkpoint(path: str | Path, device: torch.device | None = None) -> tup
     args = type("Args", (), checkpoint["model_args"])
     model = make_model(meta, args).to(device)
     model.load_state_dict(checkpoint["model_state"])
+    model.meta = meta
     return model, checkpoint
 
 

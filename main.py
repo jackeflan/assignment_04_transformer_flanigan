@@ -21,18 +21,22 @@ def parse_args() -> argparse.Namespace:
     s.add_argument("--max-basins", type=int, default=5)
 
     t = sub.add_parser("train", help="Train the LSTM model.")
-    t.add_argument("--seq-len", type=int, default=30)
-    t.add_argument("--epochs", type=int, default=20)
-    t.add_argument("--batch-size", type=int, default=128)
+    t.add_argument("--seq-len", type=int, default=60)
+    t.add_argument("--epochs", type=int, default=60)
+    t.add_argument("--batch-size", type=int, default=256)
     t.add_argument("--lr", type=float, default=1e-3)
     t.add_argument("--weight-decay", type=float, default=1e-4)
-    t.add_argument("--max-basins", type=int, default=10)
-    t.add_argument("--n-static", type=int, default=8)
-    t.add_argument("--stride", type=int, default=1)
-    t.add_argument("--hidden-size", type=int, default=64)
-    t.add_argument("--layers", type=int, default=1)
-    t.add_argument("--dropout", type=float, default=0.1)
-    t.add_argument("--output-dir", default="outputs")
+    t.add_argument("--max-basins", type=int, default=50)
+    t.add_argument("--n-static", type=int, default=12)
+    t.add_argument("--stride", type=int, default=3)
+    t.add_argument("--hidden-size", type=int, default=128)
+    t.add_argument("--layers", type=int, default=2)
+    t.add_argument("--dropout", type=float, default=0.2)
+    t.add_argument("--target-transform", choices=["log1p", "none"], default="log1p")
+    t.add_argument("--early-stopping", action=argparse.BooleanOptionalAction, default=True)
+    t.add_argument("--patience", type=int, default=12)
+    t.add_argument("--output-dir", default="checkpoints")
+    t.add_argument("--plots-dir", default="outputs")
     t.add_argument("--seed", type=int, default=42)
 
     e = sub.add_parser("evaluate", help="Evaluate a saved checkpoint on the held-out test set.")
@@ -71,6 +75,7 @@ def cmd_train(args: argparse.Namespace) -> None:
         max_basins=args.max_basins,
         n_static=args.n_static,
         stride=args.stride,
+        target_transform=args.target_transform,
     )
     print(f"Loaded samples: {meta['sample_counts']}")
     result = train_model(args, loaders, meta)
